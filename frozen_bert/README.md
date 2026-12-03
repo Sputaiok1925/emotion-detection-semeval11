@@ -49,11 +49,12 @@ in each `metrics.json`); the translated German and Spanish data gave no measurab
 | --- | --- |
 | `encoder.py` | `FrozenBertEncoder`: text -> vectors (`encode(list_of_texts)` returns an N x 768 matrix). Frozen weights, padding with attention mask, truncation to 128 tokens, mean or CLS pooling. The same function is used for training and in the app. |
 | `extract_features.py` | Computes features for train/dev/test and stores `X.npy`, `ids.json` (same row order) and `config.json` (model revision, settings, data hashes, time, truncated share). |
-| `finetune.py` | Fine-tunes the top N layers (`--unfreeze-layers N`, 0..12). Best epoch and thresholds are chosen on dev; test only with `--eval-test`. Runs several seeds and saves metrics and probabilities. |
+| `finetune.py` | Fine-tunes the top N layers (`--unfreeze-layers N`, 0..12). Best epoch and thresholds are chosen on dev; test only with `--eval-test`. Runs several seeds and saves metrics and probabilities. With `--save-model` it also saves the trained model of the first seed (see below). |
+| `emotion_model.py` | `FineTunedEmotionModel`: loads a model saved by `finetune.py --save-model` and predicts (`predict_proba`, `predict`, `explain`). Standalone, for the app. |
 | `evaluate_runs.py` | Evaluates all runs in `reports/finetune` with the shared `evaluation.py` (two modes: dev thresholds and fixed 0.5), writes `reports/final_evaluation`. |
 | `bootstrap_compare.py` | Paired bootstrap on the test set: difference of two runs and its 95% interval. |
 | `export_baseline_proba.py` | Exports the test probabilities of participant 3's logistic regression in the same format as the fine-tuning runs. |
-| `test_encoder.py`, `test_finetune.py` | Automated tests (18 + 9). |
+| `test_encoder.py`, `test_finetune.py` | Automated tests (18 + 10). |
 | `make_tiny_bert.py` | Tiny random BERT for offline tests of the code logic (not for real results). |
 
 Outputs outside this folder:
@@ -142,6 +143,37 @@ python frozen_bert/bootstrap_compare.py reports/finetune/ft4_processed_mean data
 (`models/` comes from the branch of participant 3: `git archive origin/participant3-classifiers models | tar -x`.
 Do not commit `evaluation.py` or `models/` to this branch.)
 
+## Save and use a fine-tuned model
+
+```bash
+# in Colab: train ONE seed and save the model (about 2-3 minutes for 12 layers on a T4)
+python frozen_bert/finetune.py --data-dir data/processed --unfreeze-layers 12 \
+    --seeds 42 --save-model --eval-test --revision 86b5e0934494bd15c9632b12f734a8a67f723594
+```
+
+The model of the **first** seed is saved to `runs/<tag>/seed_42/model/` in a standard format:
+
+```
+model.safetensors      BERT weights (Hugging Face format)
+config.json            BERT configuration
+tokenizer.json, tokenizer_config.json
+head.safetensors       the trained output layer (5 emotions)
+emotion_config.json    emotion order, pooling, max length, thresholds (tuned on dev), base model
+```
+
+Use it anywhere (only torch, transformers, safetensors needed):
+
+```python
+import sys; sys.path.insert(0, "frozen_bert")
+from emotion_model import FineTunedEmotionModel
+model = FineTunedEmotionModel.load("path/to/seed_42/model")
+model.predict_proba(["I am so scared of what happens next."])   # (1, 5)
+model.explain("I am so scared of what happens next.")           # {"fear": {"probability": ..., "present": ...}, ...}
+```
+
+The loaded model reproduces the probabilities saved during training (checked by a test). Retraining with the same seed
+should give almost the same numbers; verify them with `--eval-test`, since GPU training is not bit-for-bit deterministic.
+
 ## Rules of the experiments
 
 - train is used for learning, dev for the best epoch and thresholds, test only for the final comparison.
@@ -151,8 +183,10 @@ Do not commit `evaluation.py` or `models/` to this branch.)
 
 ## Known limitations and open items
 
-- **Fine-tuned weights are not saved**, only probabilities. The app can currently use only the frozen baseline.
-  Saving weights (about 440 MB for 12 layers, too large for git) needs a decision with participant 4.
+- **Saved model.** The runs in `reports/finetune/` contain only predictions and metrics (they were made before
+  `--save-model` existed). To get a usable model, retrain the chosen configuration with `--save-model` (see "Save and use
+  a fine-tuned model"). The weights are about 440 MB, too large for a normal git repository: share them via Google Drive
+  or the Hugging Face Hub, not via git.
 - Hyper-parameters of fine-tuning were not tuned (default values only); three seeds per configuration.
 - The "0 layers" run is a control (a neural output layer on frozen BERT) and is probably under-trained;
   the baseline is the logistic regression of participant 3.

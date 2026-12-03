@@ -13,8 +13,12 @@ Protocol (same rules as the rest of the project):
   * dev.csv chooses the best epoch and the per-emotion thresholds;
   * test.csv is touched ONLY with --eval-test, once, for the final chosen configuration.
 
-Outputs go to <out-dir>/<tag>/seed_<seed>/ (metrics.json, thresholds.json, dev/test probabilities)
+Outputs go to <out-dir>/<tag>/seed_<seed>/ (metrics.json with the thresholds, dev/test probabilities)
 and <out-dir>/<tag>/summary.json (mean and std over seeds).
+
+With --save-model the trained model of the FIRST seed is also saved to <out-dir>/<tag>/seed_<seed>/model/
+in a standard, loadable format (model.safetensors, config.json, tokenizer files, head.safetensors,
+emotion_config.json). Load it with emotion_model.py (class FineTunedEmotionModel).
 """
 from __future__ import annotations
 
@@ -214,7 +218,31 @@ def set_seed(seed: int) -> None:
     torch.cuda.manual_seed_all(seed)
 
 
-def run_seed(args, seed: int, tokenizer, data, device, out_dir: Path) -> dict:
+def save_model(model: EmotionBert, tokenizer, thresholds, args, seed: int, out: Path) -> None:
+    """Save the trained model so that it can be used without retraining.
+
+    Files: config.json + model.safetensors (BERT body, standard Hugging Face format),
+           tokenizer files, head.safetensors (output layer), emotion_config.json (settings, thresholds)."""
+    from safetensors.torch import save_file
+    out.mkdir(parents=True, exist_ok=True)
+    model.bert.save_pretrained(out)                      # config.json + model.safetensors
+    tokenizer.save_pretrained(out)
+    save_file({"weight": model.head.weight.detach().cpu().contiguous(),
+               "bias": model.head.bias.detach().cpu().contiguous()}, str(out / "head.safetensors"))
+    (out / "emotion_config.json").write_text(json.dumps({
+        "emotions": EMOTIONS,
+        "pooling": model.pooling,
+        "max_length": args.max_length,
+        "thresholds": [float(t) for t in thresholds],     # tuned on dev; 0.5 is also a valid choice
+        "base_model": args.model,
+        "revision": args.revision,
+        "unfreeze_layers": args.unfreeze_layers,
+        "seed": seed,
+        "hidden_size": int(model.head.in_features),
+    }, indent=2))
+
+
+def run_seed(args, seed: int, tokenizer, data, device, out_dir: Path, save: bool = False) -> dict:
     set_seed(seed)
     tr_texts, tr_y = data["train"][1], data["train"][2]
     dev_texts, dev_y = data["dev"][1], data["dev"][2]
@@ -271,6 +299,10 @@ def run_seed(args, seed: int, tokenizer, data, device, out_dir: Path) -> dict:
     seed_dir = out_dir / f"seed_{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
     np.save(seed_dir / "dev_proba.npy", dev_proba)
+    if save:
+        save_model(model, tokenizer, thresholds, args, seed, seed_dir / "model")
+        result["saved_model"] = str(seed_dir / "model")
+        print(f"[seed {seed}] model saved to {seed_dir / 'model'}")
     if args.eval_test:
         te_ids, te_texts, te_y = data["test"]
         te_proba = predict_proba(model, tokenizer, te_texts, batch_size=args.batch_size * 2,
@@ -309,6 +341,8 @@ def main():
     ap.add_argument("--seeds", default="42", help="comma-separated, e.g. 42,43,44")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--eval-test", action="store_true", help="also evaluate on test (use once, at the end)")
+    ap.add_argument("--save-model", action="store_true",
+                    help="save the trained model of the first seed (model.safetensors etc.)")
     ap.add_argument("--limit-train", type=int, default=None, help="use only the first N train rows (smoke test)")
     args = ap.parse_args()
 
@@ -328,7 +362,8 @@ def main():
           f"| unfreeze top {args.unfreeze_layers} layers | seeds {seeds}")
 
     tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision)
-    results = [run_seed(args, s, tokenizer, data, device, out_dir) for s in seeds]
+    results = [run_seed(args, s, tokenizer, data, device, out_dir, save=args.save_model and i == 0)
+               for i, s in enumerate(seeds)]
 
     def agg(key):
         vals = [r[key] for r in results if key in r]

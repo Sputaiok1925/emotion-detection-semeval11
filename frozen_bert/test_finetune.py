@@ -123,3 +123,26 @@ def test_threshold_tuning_and_metrics():
     assert set(ft.per_emotion_f1(y, proba, thr)) == set(ft.EMOTIONS)
     # ties are resolved towards 0.5 (all thresholds between 0.1 and 0.9 give F1 = 1)
     assert np.all(thr == 0.5)
+
+
+def test_save_and_load_roundtrip(tmp_path):
+    """A saved model, loaded again, gives the same probabilities as the model in memory."""
+    import argparse
+    from emotion_model import FineTunedEmotionModel
+    model = build(1)
+    tok = AutoTokenizer.from_pretrained(MODEL)
+    args = argparse.Namespace(max_length=16, model=MODEL, revision=None, unfreeze_layers=1)
+    thr = np.array([0.5, 0.3, 0.55, 0.5, 0.6])
+    ft.save_model(model, tok, thr, args, seed=7, out=tmp_path / "model")
+    for name in ("model.safetensors", "config.json", "head.safetensors", "emotion_config.json"):
+        assert (tmp_path / "model" / name).exists(), name
+    expected = ft.predict_proba(model, tok, TEXTS, batch_size=2, max_length=16, device=torch.device("cpu"))
+    loaded = FineTunedEmotionModel.load(tmp_path / "model", device="cpu")
+    np.testing.assert_allclose(loaded.predict_proba(TEXTS, batch_size=3), expected, atol=1e-5)
+    assert loaded.emotions == ft.EMOTIONS and loaded.max_length == 16
+    np.testing.assert_allclose(loaded.thresholds, thr, atol=1e-6)
+    pred = loaded.predict(TEXTS)
+    assert pred.shape == (len(TEXTS), 5) and set(np.unique(pred)) <= {0, 1}
+    assert set(loaded.explain(TEXTS[0])) == set(ft.EMOTIONS)
+    with pytest.raises(TypeError):
+        loaded.predict_proba("a single string")
