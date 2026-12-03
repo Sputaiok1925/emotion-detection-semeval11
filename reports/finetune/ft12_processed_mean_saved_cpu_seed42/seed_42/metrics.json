@@ -1,0 +1,55 @@
+{
+  "seed": 42,
+  "best_epoch": 4,
+  "train_seconds": 728.5441892639997,
+  "trainable_parameters": 109486085,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.7959921183257267,
+      "dev_macro_f1_at_0.5": 0.6767131533386366
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5153457298306934,
+      "dev_macro_f1_at_0.5": 0.7190109567871505
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.3725973987752426,
+      "dev_macro_f1_at_0.5": 0.7203191542648089
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.3029588863496988,
+      "dev_macro_f1_at_0.5": 0.7334629765158643
+    }
+  ],
+  "dev_macro_f1_at_0.5": 0.7334629765158643,
+  "dev_macro_f1_tuned": 0.7681321468072008,
+  "dev_per_emotion_f1_tuned": {
+    "anger": 0.8387096774193549,
+    "fear": 0.7450980392156863,
+    "joy": 0.76,
+    "sadness": 0.7671232876712328,
+    "surprise": 0.7297297297297297
+  },
+  "thresholds": {
+    "anger": 0.75,
+    "fear": 0.15,
+    "joy": 0.8,
+    "sadness": 0.45,
+    "surprise": 0.45
+  },
+  "saved_model": "runs/ft12_processed_mean/seed_42/model",
+  "test_macro_f1_at_0.5": 0.7035014798854495,
+  "test_macro_f1_tuned_on_dev": 0.7086605365473517,
+  "test_micro_f1_tuned_on_dev": 0.7406926406926407,
+  "test_per_emotion_f1_tuned_on_dev": {
+    "anger": 0.5987261146496815,
+    "fear": 0.7982383704927057,
+    "joy": 0.7077662129703763,
+    "sadness": 0.7269906928645294,
+    "surprise": 0.7115812917594655
+  }
+}

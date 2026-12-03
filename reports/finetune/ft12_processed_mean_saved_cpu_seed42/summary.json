@@ -1,0 +1,80 @@
+{
+  "args": {
+    "data_dir": "data/processed",
+    "out_dir": "runs",
+    "tag": null,
+    "model": "bert-base-uncased",
+    "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "unfreeze_layers": 12,
+    "pooling": "mean",
+    "epochs": 4,
+    "batch_size": 32,
+    "max_length": 128,
+    "lr_bert": 2e-05,
+    "lr_head": 0.001,
+    "dropout": 0.1,
+    "pos_weight": "balanced",
+    "seeds": "42",
+    "device": "auto",
+    "eval_test": true,
+    "save_model": true,
+    "limit_train": null
+  },
+  "versions": {
+    "torch": "2.14.1+cpu",
+    "transformers": "5.20.2"
+  },
+  "data_sha256": {
+    "train": "d5bdf59dc233a47ad6bfae9831fceb5d8b8ab535dce1886ee85024027a098fcb",
+    "dev": "3cdba20be84a46d2bad3e4abdbd2e421007031ea3d355f048ab82ff135248ca2",
+    "test": "d06f0c2b2b4ac950393559d3c5c005b434ddc5ec7796aed2406339a9fe94bd77"
+  },
+  "n_seeds": 1,
+  "dev_macro_f1_at_0.5": {
+    "mean": 0.7334629765158643,
+    "std": 0.0
+  },
+  "dev_macro_f1_tuned": {
+    "mean": 0.7681321468072008,
+    "std": 0.0
+  },
+  "test_macro_f1_tuned_on_dev": {
+    "mean": 0.7086605365473517,
+    "std": 0.0
+  },
+  "runs": [
+    {
+      "seed": 42,
+      "best_epoch": 4,
+      "train_seconds": 728.5441892639997,
+      "trainable_parameters": 109486085,
+      "dev_macro_f1_at_0.5": 0.7334629765158643,
+      "dev_macro_f1_tuned": 0.7681321468072008,
+      "dev_per_emotion_f1_tuned": {
+        "anger": 0.8387096774193549,
+        "fear": 0.7450980392156863,
+        "joy": 0.76,
+        "sadness": 0.7671232876712328,
+        "surprise": 0.7297297297297297
+      },
+      "thresholds": {
+        "anger": 0.75,
+        "fear": 0.15,
+        "joy": 0.8,
+        "sadness": 0.45,
+        "surprise": 0.45
+      },
+      "saved_model": "runs/ft12_processed_mean/seed_42/model",
+      "test_macro_f1_at_0.5": 0.7035014798854495,
+      "test_macro_f1_tuned_on_dev": 0.7086605365473517,
+      "test_micro_f1_tuned_on_dev": 0.7406926406926407,
+      "test_per_emotion_f1_tuned_on_dev": {
+        "anger": 0.5987261146496815,
+        "fear": 0.7982383704927057,
+        "joy": 0.7077662129703763,
+        "sadness": 0.7269906928645294,
+        "surprise": 0.7115812917594655
+      }
+    }
+  ]
+}
