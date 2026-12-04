@@ -12,7 +12,7 @@ The project includes a Streamlit interface for classifying text into:
 - surprise
 
 Run it with:
-
+Data_preparation,model_evaluation
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
